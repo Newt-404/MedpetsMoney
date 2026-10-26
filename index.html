@@ -116,6 +116,12 @@ header svg.mtn{position:absolute;right:-4%;top:-10%;width:76%;opacity:.15;pointe
 .fdots i{display:block;width:6px;height:6px;border-radius:50%;box-shadow:0 0 0 1px #fff}
 .band.none .fdots i{box-shadow:0 0 0 1px var(--card)}
 .fdots em{font-style:normal;font-size:8px;font-weight:800;line-height:1;opacity:.9}
+.hstar{position:absolute;top:3px;left:calc(50% + 5px);font-size:11px;line-height:1;color:#FFD24A;pointer-events:none}
+.fdots b.hs{font-size:10px;line-height:1;font-weight:400;color:#FFD24A;margin-left:-1px}
+.band.none .hstar,.band.none .fdots b.hs{color:#C98A00}
+[data-theme="dark"] .band.none .hstar,[data-theme="dark"] .band.none .fdots b.hs{color:#E8B923}
+.holtxt{color:#B07A00;font-weight:700}
+[data-theme="dark"] .holtxt{color:#E8B923}
 .dcell .dot{position:absolute;bottom:6px;width:5px;height:5px;border-radius:50%;background:var(--orange)}
 .dcell .pref{position:absolute;bottom:6px;right:calc(50% - 12px);width:5px;height:5px;border-radius:50%;background:var(--pink)}
 .dcell .pin{position:absolute;bottom:6px;left:calc(50% - 12px);width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
@@ -359,6 +365,7 @@ nav button.mid span{color:var(--blue)}
         <span><i class="ring"></i>Geen dienst</span>
         <span><i style="background:var(--orange)"></i>Toeslag</span>
         <span><i style="background:var(--pink)"></i>Voorkeur</span>
+        <span><b class="holtxt" style="margin-right:4px">★</b>Feestdag</span>
       </div>
       <div class="legend" id="friendLegend" style="border-top:none;margin-top:0;padding-top:6px" hidden></div>
       <div class="calfoot">
@@ -413,6 +420,7 @@ nav button.mid span{color:var(--blue)}
       <div class="fld"><label for="fSat">Zaterdag, hele dienst (%)</label><input class="num" id="fSat" type="number" step="1"></div>
       <div class="fld"><label for="fFri">Vrijdag (%)</label><input class="num" id="fFri" type="number" step="1"></div>
       <div class="fld"><label for="fFriFrom">Vrijdagtoeslag vanaf</label><input class="num" id="fFriFrom" type="text" placeholder="18:00"></div>
+      <div class="fld"><label for="fHol">Feestdag, hele dienst (%)</label><input class="num" id="fHol" type="number" step="1"></div>
       <div class="sectitle">Onbetaalde pauze</div>
       <div class="fld"><label for="fBrk1">Minuten boven 5,5 uur</label><input class="num" id="fBrk1" type="number" step="5"></div>
       <div class="fld"><label for="fBrk2">Minuten boven 10 uur</label><input class="num" id="fBrk2" type="number" step="5"></div>
@@ -492,7 +500,7 @@ nav button.mid span{color:var(--blue)}
 
 <script>
 "use strict";
-var VERSION="3.1.1 \u00b7 19 okt 2026";
+var VERSION="3.2 \u00b7 26 okt 2026";
 var MONTHS=["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
 var MSHORT=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
 var DOWS=["M","D","W","D","V","Z","Z"];
@@ -501,7 +509,36 @@ var DAYNAMES=["Zondag","Maandag","Dinsdag","Woensdag","Donderdag","Vrijdag","Zat
 var TPL_WEEK=["18:00-22:00","13:30-22:00","09:00-17:30","09:00-15:00","08:00-12:00","07:00-15:30","07:00-13:00"];
 var TPL_SAT=["09:00-13:00"];
 var DEFAULTS={rate:15.15,travel:4.00,sun:75,sat:50,fri:50,friFrom:"18:00",
-  brk1:30,brk2:45,vd:10.00,evd:1.15,vt:8.00,pens:6.1875,fran:10.71,whk:0.255,satDefault:"none",longPress:"on"};
+  brk1:30,brk2:45,vd:10.00,evd:1.15,vt:8.00,pens:6.1875,fran:10.71,whk:0.255,satDefault:"none",longPress:"on",hol:100};
+
+/* ---------- feestdagen (Medpets HR-lijst) ---------- */
+var HOL_CACHE={};
+function easterDate(y){
+  var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+      h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+      mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+  return new Date(y,mo-1,da);}
+function holidaysOf(y){
+  if(HOL_CACHE[y])return HOL_CACHE[y];
+  var out={}, e=easterDate(y);
+  function add(dt,n){out[dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0")]=n;}
+  function plus(n){return new Date(e.getFullYear(),e.getMonth(),e.getDate()+n);}
+  add(new Date(y,0,1),"Nieuwjaarsdag");
+  add(e,"Pasen"); add(plus(1),"Paasmaandag");
+  var kd=new Date(y,3,27); if(kd.getDay()===0)kd=new Date(y,3,26); add(kd,"Koningsdag");
+  if(y%5===0) add(new Date(y,4,5),"Bevrijdingsdag");
+  add(plus(39),"Hemelvaartsdag");
+  add(plus(49),"Pinksteren"); add(plus(50),"Pinkstermaandag");
+  add(new Date(y,11,25),"Kerstmis"); add(new Date(y,11,26),"Tweede Kerstdag");
+  return (HOL_CACHE[y]=out);}
+function holidayName(k){return holidaysOf(+k.slice(0,4))[k]||null;}
+function rateLabel(k,dow,st){
+  var hn=holidayName(k);
+  if(hn) return '<span class="holtxt">\u2605 '+hn+' \u00b7 feestdag +'+st.hol+'%</span>';
+  return dow===0 ? "Zondag +"+st.sun+"%"
+       : dow===6 ? "Zaterdag +"+st.sat+"%"
+       : dow===5 ? "Vrijdag +"+st.fri+"% vanaf "+st.friFrom
+       : "Normaal tarief";}
 
 /* ---------- 2026 loonheffing ---------- */
 var TAX={b1:38883,r1:.3575,b2:79137,r2:.3756,r3:.495,ahkMax:3115,ahkStart:29736,ahkRate:.06398};
@@ -654,13 +691,22 @@ function paidIntervals(a,b,brk){
   var sp=b-a; if(brk<=0||brk>=sp)return brk>=sp?[]:[[a,b]];
   var mid=a+sp/2,bs=mid-brk/2,be=mid+brk/2,o=[];
   if(bs>a)o.push([a,bs]); if(b>be)o.push([be,b]); return o;}
-function surMinutes(a,b,dow,st){
+function surMinutes(a,b,dow,st,base){
   var res={},ff=t2m(st.friFrom); if(ff==null)ff=1080; var t=a;
+  function addM(pct,m){ if(pct>0&&m>0) res[pct]=(res[pct]||0)+m; }
   while(t<b){
     var off=Math.floor(t/1440), end=Math.min(b,(off+1)*1440), d=(dow+off)%7;
     var cs=t-off*1440, ce=end-off*1440, pct=0, from=cs;
     if(d===0)pct=st.sun; else if(d===6)pct=st.sat; else if(d===5){pct=st.fri;from=Math.max(cs,ff);}
-    if(pct>0&&ce>from)res[pct]=(res[pct]||0)+(ce-from);
+    var hol=0;
+    if(base){var dt=new Date(base[0],base[1]-1,base[2]+off);
+      if(holidayName(key(dt.getFullYear(),dt.getMonth(),dt.getDate()))) hol=+st.hol||0;}
+    if(hol>0){
+      /* feestdag: per uur de hoogste toeslag, nooit opgeteld */
+      var cut=Math.min(Math.max(from,cs),ce);
+      addM(hol, cut-cs);
+      addM(Math.max(hol,pct), ce-cut);
+    } else if(pct>0&&ce>from) addM(pct, ce-from);
     t=end;}
   return res;}
 function calcDay(k,sh,st){
@@ -669,7 +715,7 @@ function calcDay(k,sh,st){
   if(e<=s)e+=1440;
   var span=e-s, brk=(sh.brk==null||sh.brk===undefined)?autoBreak(span,st):sh.brk;
   var paid=Math.max(0,span-brk), tiers={}, iv=paidIntervals(s,e,brk);
-  for(var i=0;i<iv.length;i++){var m=surMinutes(iv[i][0],iv[i][1],dow,st);
+  for(var i=0;i<iv.length;i++){var m=surMinutes(iv[i][0],iv[i][1],dow,st,p);
     for(var t in m) tiers[t]=(tiers[t]||0)+m[t];}
   var sur=0; for(var t2 in tiers) sur+=(tiers[t2]/60)*st.rate*(+t2/100);
   var paidH=paid/60, top=Object.keys(tiers).map(Number).sort(function(x,y){return y-x;})[0]||0;
@@ -816,12 +862,12 @@ function renderCal(gridId,plan,cfg){
          ';grid-template-columns:repeat('+n+',1fr)">';
       for(var q=i2;q<=j;q++){
         var c=row[q], marks="";
-        if(cfg.friends){
-          var fo=friendsOn(c.k);
-          if(fo.length){
-            var shown=fo.length>3?fo.slice(0,2):fo;
-            marks+='<span class="fdots">'+shown.map(function(f){return '<i style="background:'+f.color+'"></i>';}).join("")+
-              (fo.length>3?'<em>+'+(fo.length-2)+'</em>':'')+'</span>';}}
+        var isHol=!!holidayName(c.k), fo=cfg.friends?friendsOn(c.k):[];
+        if(fo.length){
+          var shown=fo.length>3?fo.slice(0,2):fo;
+          marks+='<span class="fdots">'+shown.map(function(f){return '<i style="background:'+f.color+'"></i>';}).join("")+
+            (fo.length>3?'<em>+'+(fo.length-2)+'</em>':'')+(isHol?'<b class="hs">\u2605</b>':'')+'</span>';}
+        else if(isHol) marks+='<span class="hstar">\u2605</span>';
         if(c.r&&c.r.top>0) marks+='<span class="dot"></span>';
         if(S.pref[c.k]) marks+='<span class="pref"></span>';
         if(c.sh&&c.sh.pin) marks+='<span class="pin"></span>';
@@ -864,10 +910,7 @@ function renderDay(hdrId,entriesId,plan){
   var p=k.split("-").map(Number), Y=p[0], M=p[1], Dd=p[2];
   var dow=new Date(Y,M-1,Dd).getDay(), cur=D[k], av=avOf(k);
   var tpls=(dow===6?TPL_SAT:TPL_WEEK), curStr=cur?cur.start+"-"+cur.end:null;
-  var sur = dow===0 ? "Zondag +"+st.sun+"%"
-          : dow===6 ? "Zaterdag +"+st.sat+"%"
-          : dow===5 ? "Vrijdag +"+st.fri+"% vanaf "+st.friFrom
-          : "Normaal tarief";
+  var sur = rateLabel(k,dow,st);
   var byRule=!S.avail[k]&&ruleBlocks(k);
   document.getElementById(hdrId).innerHTML=
     '<div class="dayhdr">'+DAYNAMES[dow]+" "+Dd+" "+MONTHS[M-1]+" "+Y+"<small>"+sur+
@@ -1033,7 +1076,7 @@ function renderSum(){
     eur(Math.abs(c))+"</b> "+(c>=0?"terug":"nog te betalen")+" bij je jaaraangifte. Ruwe schatting.";}
 
 var FMAP={fRate:"rate",fTravel:"travel",fSun:"sun",fSat:"sat",fFri:"fri",fFriFrom:"friFrom",
-  fBrk1:"brk1",fBrk2:"brk2",fVd:"vd",fEvd:"evd",fVt:"vt",fPens:"pens",fFran:"fran",fWhk:"whk",fSatDef:"satDefault",fLong:"longPress"};
+  fBrk1:"brk1",fBrk2:"brk2",fVd:"vd",fEvd:"evd",fVt:"vt",fPens:"pens",fFran:"fran",fWhk:"whk",fSatDef:"satDefault",fLong:"longPress",fHol:"hol"};
 function renderSet(){
   for(var id in FMAP){var el=document.getElementById(id);
     if(el&&document.activeElement!==el) el.value=S.settings[FMAP[id]];}
@@ -1658,10 +1701,7 @@ function optDaySheet(k){
   var av=avOf(k), byRule=!S.avail[k]&&ruleBlocks(k);
   var prop=optLast?optLast.days[k]:null;
   var pinned=base.days[k]&&base.days[k].pin;
-  var sur = dow===0 ? "Zondag +"+st.sun+"%"
-          : dow===6 ? "Zaterdag +"+st.sat+"%"
-          : dow===5 ? "Vrijdag +"+st.fri+"% vanaf "+st.friFrom
-          : "Normaal tarief";
+  var sur = rateLabel(k,dow,st);
   var html='<h3>'+DAYNAMES[dow]+" "+p[2]+" "+MONTHS[p[1]-1]+'</h3>'+
     '<div class="note" style="margin:0 0 12px">'+sur+(byRule?" \u00b7 bezet via regel":"")+'</div>';
   if(prop){
