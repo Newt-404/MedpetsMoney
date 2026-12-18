@@ -312,6 +312,26 @@ nav button.mid span{color:var(--blue)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.sub{font-size:13px;color:var(--muted);font-weight:700;margin:6px 0 2px}
+.hrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:14.5px}
+.hrow .hl{flex:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.hrow input,.hadd input,.hadd select{background:var(--card2);border:1px solid var(--line);color:var(--ink);border-radius:8px;
+  padding:7px 8px;font-size:14.5px;font-family:inherit;min-width:0}
+.hrow input{width:84px;text-align:right}
+.hrow input:focus,.hadd input:focus{outline:none;border-color:var(--bpill);background:var(--card)}
+.eu{color:var(--faint);font-size:13px}
+.hx{flex:0 0 26px;width:26px;height:26px;color:var(--red-l);font-size:15px;display:grid;place-items:center}
+.hadd{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap}
+.hadd input[type=date]{flex:1 1 140px}
+.hadd .num{width:84px;text-align:right}
+.hadd select{flex:1 1 auto}
+.hadd button{background:var(--bpill);color:#fff;border-radius:8px;padding:8px 13px;font-weight:700;font-size:14px}
+.mini{display:flex;gap:4px}
+.mini button{padding:6px 12px;border-radius:8px;background:var(--card2);border:1px solid var(--line);color:var(--muted);font-weight:700;font-size:13px}
+.mini button.on{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-d)}
+.mini button.on.off{background:var(--grey);border-color:var(--busy);color:var(--busy-ink)}
+em.unv{font-style:normal;font-size:11px;font-weight:700;color:var(--red-l);margin-left:6px;white-space:nowrap}
+.udot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red-l);margin-left:5px;vertical-align:2px}
 </style>
 </head>
 <body>
@@ -408,7 +428,8 @@ nav button.mid span{color:var(--blue)}
     <div class="card pad">
       <div class="hc-lbl" style="margin-bottom:10px">Instellingen</div>
       <div class="sectitle" style="margin-top:0">Loon</div>
-      <div class="fld"><label for="fRate">Uurloon (&euro;)</label><input class="num" id="fRate" type="number" step="0.01"></div>
+      <div class="sub">Uurloon</div>
+      <div id="rateHist"></div>
       <div class="fld"><label for="fTravel">Reiskosten per dienst (&euro;)</label><input class="num" id="fTravel" type="number" step="0.01"></div>
       <div class="sectitle">Dagen</div>
       <div class="fld"><label for="fSatDef">Zaterdag standaard</label>
@@ -426,12 +447,11 @@ nav button.mid span{color:var(--blue)}
       <div class="fld"><label for="fBrk2">Minuten boven 10 uur</label><input class="num" id="fBrk2" type="number" step="5"></div>
       <div class="sectitle">Reserveringen (% van salaris)</div>
       <div class="fld"><label for="fVd">Vakantiedagen</label><input class="num" id="fVd" type="number" step="0.01"></div>
-      <div class="fld"><label for="fEvd">Extra VD</label><input class="num" id="fEvd" type="number" step="0.01"></div>
       <div class="fld"><label for="fVt">Vakantietoeslag</label><input class="num" id="fVt" type="number" step="0.01"></div>
-      <div class="sectitle">Inhoudingen</div>
-      <div class="fld"><label for="fPens">Pensioen (% van grondslag)</label><input class="num" id="fPens" type="number" step="0.0001"></div>
-      <div class="fld"><label for="fFran">Pensioenfranchise (&euro;/uur)</label><input class="num" id="fFran" type="number" step="0.01"></div>
-      <div class="fld"><label for="fWhk">Premie Whk (%)</label><input class="num" id="fWhk" type="number" step="0.001"></div>
+      <div class="sectitle">Loonheffingskorting</div>
+      <div id="kortHist"></div>
+      <div class="sectitle">Per jaar</div>
+      <div id="yearBox"></div>
       <div class="btnrow">
         <button class="btn" id="resetSet">Standaard herstellen</button>
         <button class="btn dgr" id="clrAll">Plan leegmaken</button>
@@ -500,7 +520,7 @@ nav button.mid span{color:var(--blue)}
 
 <script>
 "use strict";
-var VERSION="3.2 \u00b7 26 okt 2026";
+var VERSION="3.3 \u00b7 18 dec 2026";
 var MONTHS=["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
 var MSHORT=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
 var DOWS=["M","D","W","D","V","Z","Z"];
@@ -508,8 +528,17 @@ var DOWNAMES=["ma","di","wo","do","vr","za","zo"];
 var DAYNAMES=["Zondag","Maandag","Dinsdag","Woensdag","Donderdag","Vrijdag","Zaterdag"];
 var TPL_WEEK=["18:00-22:00","13:30-22:00","09:00-17:30","09:00-15:00","08:00-12:00","07:00-15:30","07:00-13:00"];
 var TPL_SAT=["09:00-13:00"];
-var DEFAULTS={rate:15.15,travel:4.00,sun:75,sat:50,fri:50,friFrom:"18:00",
-  brk1:30,brk2:45,vd:10.00,evd:1.15,vt:8.00,pens:6.1875,fran:10.71,whk:0.255,satDefault:"none",longPress:"on",hol:100};
+var DEFAULTS={travel:4.00,sun:75,sat:50,fri:50,friFrom:"18:00",
+  brk1:30,brk2:45,vd:10.00,vt:8.00,satDefault:"none",longPress:"on",hol:100};
+var DEFAULT_RATE=15.15;
+/* Per kalenderjaar. unv = velden die nog niet met een loonstrook van dat jaar zijn gecontroleerd. */
+var YFIELDS=["evd","pens","fran","whk"];
+var YEAR_DEF={
+  2023:{evd:0.77,pens:6.075,fran:9.76,whk:0.235,unv:["evd","pens","fran","whk"]},
+  2024:{evd:0.77,pens:6.075,fran:9.76,whk:0.235,unv:["evd","pens","fran","whk"]},
+  2025:{evd:0.77,pens:6.075,fran:9.76,whk:0.235,unv:["fran"]},
+  2026:{evd:1.15,pens:6.1875,fran:10.71,whk:0.255,unv:[]},
+  2027:{evd:1.15,pens:6.1875,fran:10.71,whk:0.255,unv:["evd","pens","fran","whk"]}};
 
 /* ---------- feestdagen (Medpets HR-lijst) ---------- */
 var HOL_CACHE={};
@@ -540,18 +569,75 @@ function rateLabel(k,dow,st){
        : dow===5 ? "Vrijdag +"+st.fri+"% vanaf "+st.friFrom
        : "Normaal tarief";}
 
-/* ---------- 2026 loonheffing ---------- */
-var TAX={b1:38883,r1:.3575,b2:79137,r2:.3756,r3:.495,ahkMax:3115,ahkStart:29736,ahkRate:.06398};
-function annualTax(a){var t=Math.min(a,TAX.b1)*TAX.r1;
-  if(a>TAX.b1)t+=(Math.min(a,TAX.b2)-TAX.b1)*TAX.r2; if(a>TAX.b2)t+=(a-TAX.b2)*TAX.r3; return t;}
-function ahk(a){return a<=TAX.ahkStart?TAX.ahkMax:Math.max(0,TAX.ahkMax-TAX.ahkRate*(a-TAX.ahkStart));}
-function ak(a){
-  if(a<=11965)return .08324*a;
-  if(a<=25845)return 996+.31009*(a-11965);
-  if(a<=45592)return 5300+.01950*(a-25845);
-  if(a<=132920)return Math.max(0,5685-.06510*(a-45592));
+/* ---------- loonheffing per jaar (Belastingdienst, onder AOW-leeftijd) ----------
+   b: [bovengrens, tarief] per schijf, top: tarief daarboven
+   ahk: [max, afbouw vanaf, afbouw%]   ak: [t/m, basis, % boven vorige grens] */
+var TAXY={
+  2023:{b:[[73031,.3693]],top:.495,ahk:[3070,22660,.06095],
+        ak:[[10740,0,.08231],[23201,884,.29861],[37691,4605,.03085],[115295,5052,-.0651]]},
+  2024:{b:[[75518,.3697]],top:.495,ahk:[3362,24812,.06630],
+        ak:[[11490,0,.08425],[24820,968,.31433],[39957,5158,.02471],[124934,5532,-.0651]]},
+  2025:{b:[[38441,.3582],[76817,.3748]],top:.495,ahk:[3068,28406,.06337],
+        ak:[[12169,0,.08053],[26288,980,.30030],[43071,5220,.02258],[129078,5599,-.0651]]},
+  2026:{b:[[38883,.3575],[78426,.3756]],top:.495,ahk:[3115,29736,.06398],
+        ak:[[11965,0,.08324],[25845,996,.31009],[45592,5300,.01950],[132920,5685,-.0651]]},
+  2027:{b:[[39337,.3584],[80819,.3802]],top:.495,ahk:[3164,30910,.06340],
+        ak:[[12438,0,.08273],[26865,1029,.30297],[47784,5400,.01869],[136740,5791,-.0651]]}};
+var TAX_YEARS=Object.keys(TAXY).map(Number).sort();
+function taxYearOf(y){return Math.min(Math.max(y,TAX_YEARS[0]),TAX_YEARS[TAX_YEARS.length-1]);}
+function annualTax(a,p){var t=0,lo=0;
+  for(var i=0;i<p.b.length;i++){t+=Math.max(0,Math.min(a,p.b[i][0])-lo)*p.b[i][1];lo=p.b[i][0];}
+  return t+Math.max(0,a-lo)*p.top;}
+function ahk(a,p){return a<=p.ahk[1]?p.ahk[0]:Math.max(0,p.ahk[0]-p.ahk[2]*(a-p.ahk[1]));}
+function ak(a,p){var prev=0;
+  for(var i=0;i<p.ak.length;i++){var r=p.ak[i];
+    if(a<=r[0])return Math.max(0,r[1]+r[2]*(a-prev)); prev=r[0];}
   return 0;}
-function annualHeffing(a){return Math.max(0,annualTax(a)-ahk(a)-ak(a));}
+/* korting false = loonheffingskorting uit: alleen de schijven, geen kortingen */
+function annualHeffing(a,y,korting){
+  var p=TAXY[taxYearOf(y)], t=annualTax(a,p);
+  if(korting===false)return t;
+  return Math.max(0,t-ahk(a,p)-ak(a,p));}
+
+/* ---------- loon- en kortinghistorie ---------- */
+function rateOn(k,st){var rs=(st||S.settings).rates, r=rs[0].rate;
+  for(var i=1;i<rs.length;i++) if(rs[i].from<=k) r=rs[i].rate;
+  return r;}
+function kortingOn(ym,st){var ks=(st||S.settings).korting, on=ks[0].on;
+  for(var i=1;i<ks.length;i++) if(ks[i].from<=ym) on=ks[i].on;
+  return on;}
+function yearCfg(y,st){var ys=(st||S.settings).years, ks=Object.keys(ys).map(Number).sort();
+  if(ys[y])return ys[y];
+  var best=ks[0]; ks.forEach(function(k){if(k<=y)best=k;});
+  return ys[best];}
+function byFrom(a,b){return a.from<b.from?-1:(a.from>b.from?1:0);}
+/* Brings settings from any older version (or a backup) into the current shape. */
+function normSettings(raw){
+  raw=raw||{};
+  var st=Object.assign({},DEFAULTS,raw);
+  var rs=Array.isArray(raw.rates)?raw.rates.filter(function(r){return r&&+r.rate>0;}).map(function(r){
+    return {from:String(r.from||""),rate:+r.rate};}):[];
+  if(!rs.length) rs=[{from:"",rate:(+raw.rate>0?+raw.rate:DEFAULT_RATE)}];
+  rs.sort(byFrom); rs[0].from="";
+  st.rates=rs;
+  var ko=Array.isArray(raw.korting)?raw.korting.filter(function(r){return r&&typeof r.on==="boolean";}).map(function(r){
+    return {from:String(r.from||""),on:r.on};}):[];
+  if(!ko.length) ko=[{from:"",on:true}];
+  ko.sort(byFrom); ko[0].from="";
+  st.korting=ko;
+  var ys={}, src=(raw.years&&typeof raw.years==="object")?raw.years:null;
+  Object.keys(src||YEAR_DEF).forEach(function(y){
+    var b=JSON.parse(JSON.stringify(YEAR_DEF[y]||YEAR_DEF[2026])), v=src?src[y]:null;
+    if(v)YFIELDS.forEach(function(f){if(v[f]!=null&&!isNaN(+v[f]))b[f]=+v[f];});
+    if(v&&Array.isArray(v.unv))b.unv=v.unv.slice();
+    ys[y]=b;});
+  if(!src){
+    /* versie 3.2 en ouder had \u00e9\u00e9n set percentages: dat waren die van 2026 */
+    YFIELDS.forEach(function(f){
+      if(raw[f]!=null&&!isNaN(+raw[f])&&+raw[f]!==ys[2026][f]){ys[2026][f]=+raw[f];ys[2027][f]=+raw[f];}});}
+  st.years=ys;
+  ["rate","evd","pens","whk","fran"].forEach(function(f){delete st[f];});
+  return st;}
 
 /* ---------- state ---------- */
 var KEY="rooster.loon.v4", S=null, hist=[], future=[];
@@ -559,7 +645,7 @@ var optCache=null;
 function uid(){return Math.random().toString(36).slice(2,9);}
 function fresh(){
   var n=new Date(), p={id:uid(),name:"Plan A",kind:"manual",meta:"",days:{}};
-  return {v:4,settings:Object.assign({},DEFAULTS),theme:"auto",
+  return {v:4,settings:normSettings({}),theme:"auto",
     plans:[p],active:p.id,compare:[p.id],cmpActive:p.id,
     avail:{},pref:{},rules:[],
     view:n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0"),
@@ -569,7 +655,7 @@ function load(){
   try{var raw=localStorage.getItem(KEY);
     if(raw){var p=JSON.parse(raw);
       if(p&&p.plans&&p.plans.length){
-        p.settings=Object.assign({},DEFAULTS,p.settings||{});
+        p.settings=normSettings(p.settings);
         p.avail=p.avail||{}; p.pref=p.pref||{}; p.rules=p.rules||[];
         p.theme=p.theme||"auto"; p.tab=(p.tab==="more")?"plan":(p.tab||"plan");
         if(["plan","cmp","sum","set","opt"].indexOf(p.tab)<0)p.tab="plan";
@@ -717,31 +803,36 @@ function calcDay(k,sh,st){
   var paid=Math.max(0,span-brk), tiers={}, iv=paidIntervals(s,e,brk);
   for(var i=0;i<iv.length;i++){var m=surMinutes(iv[i][0],iv[i][1],dow,st,p);
     for(var t in m) tiers[t]=(tiers[t]||0)+m[t];}
-  var sur=0; for(var t2 in tiers) sur+=(tiers[t2]/60)*st.rate*(+t2/100);
+  /* uurloon van de dag waarop de dienst begint */
+  var rate=rateOn(k,st);
+  var sur=0; for(var t2 in tiers) sur+=(tiers[t2]/60)*rate*(+t2/100);
   var paidH=paid/60, top=Object.keys(tiers).map(Number).sort(function(x,y){return y-x;})[0]||0;
-  return {paidH:paidH,span:span/60,brk:brk,tiers:tiers,top:top,sur:sur,pay:paidH*st.rate+sur,dow:dow};}
-function slip(paidH,sur,n,st){
-  var salaris=paidH*st.rate, vd=salaris*st.vd/100, evd=salaris*st.evd/100;
-  var vt=(salaris+vd+evd)*st.vt/100, bruto=salaris+sur+vd+evd+vt;
-  var pensBase=Math.max(0,bruto-st.fran*paidH), pension=pensBase*st.pens/100;
-  var loonLH=bruto-pension, heffing=annualHeffing(loonLH*12)/12;
-  var whk=loonLH*st.whk/100, travel=n*st.travel;
-  return {paidH:paidH,sur:sur,n:n,salaris:salaris,vd:vd,evd:evd,vt:vt,bruto:bruto,
+  return {paidH:paidH,span:span/60,brk:brk,tiers:tiers,top:top,rate:rate,salaris:paidH*rate,
+    sur:sur,pay:paidH*rate+sur,dow:dow};}
+/* a = {paidH, salaris, sur, n} for one month; ym picks the year's table and percentages */
+function slip(a,ym,st){
+  var y=+ym.slice(0,4), yc=yearCfg(y,st), on=kortingOn(ym,st);
+  var salaris=a.salaris, vd=salaris*st.vd/100, evd=salaris*yc.evd/100;
+  var vt=(salaris+vd+evd)*st.vt/100, bruto=salaris+a.sur+vd+evd+vt;
+  var pensBase=Math.max(0,bruto-yc.fran*a.paidH), pension=pensBase*yc.pens/100;
+  var loonLH=bruto-pension, heffing=annualHeffing(loonLH*12,y,on)/12;
+  var whk=loonLH*yc.whk/100, travel=a.n*st.travel;
+  return {paidH:a.paidH,sur:a.sur,n:a.n,salaris:salaris,vd:vd,evd:evd,vt:vt,bruto:bruto,
     pensBase:pensBase,pension:pension,loonLH:loonLH,heffing:heffing,whk:whk,travel:travel,
-    net:loonLH-heffing-whk+travel};}
+    net:loonLH-heffing-whk+travel,year:y,yc:yc,korting:on,taxYear:taxYearOf(y)};}
 function calcMonth(d,ym,st){
-  var paidH=0,sur=0,n=0,tiers={};
+  var a={paidH:0,salaris:0,sur:0,n:0},tiers={},byRate={};
   for(var k in d){ if(k.slice(0,7)!==ym)continue;
     var r=calcDay(k,d[k],st); if(!r)continue;
-    paidH+=r.paidH; sur+=r.sur; n++;
-    for(var t in r.tiers) tiers[t]=(tiers[t]||0)+r.tiers[t]/60;}
-  var o=slip(paidH,sur,n,st); o.tiers=tiers; return o;}
+    a.paidH+=r.paidH; a.salaris+=r.salaris; a.sur+=r.sur; a.n++;
+    var br=byRate[r.rate]||(byRate[r.rate]={h:0,tiers:{}}); br.h+=r.paidH;
+    for(var t in r.tiers){ tiers[t]=(tiers[t]||0)+r.tiers[t]/60; br.tiers[t]=(br.tiers[t]||0)+r.tiers[t]/60; }}
+  var o=slip(a,ym,st); o.tiers=tiers; o.byRate=byRate; return o;}
 function calcSpan(d,months,st){
-  var paidH=0,sur=0,n=0;
-  months.forEach(function(ym){var r=calcMonth(d,ym,st);paidH+=r.paidH;sur+=r.sur;n+=r.n;});
-  var net=0,bruto=0;
-  months.forEach(function(ym){var r=calcMonth(d,ym,st);net+=r.net;bruto+=r.bruto;});
-  return {paidH:paidH,sur:sur,n:n,bruto:bruto,net:net};}
+  var o={paidH:0,sur:0,n:0,bruto:0,net:0};
+  months.forEach(function(ym){var r=calcMonth(d,ym,st);
+    o.paidH+=r.paidH;o.sur+=r.sur;o.n+=r.n;o.bruto+=r.bruto;o.net+=r.net;});
+  return o;}
 function plannedMonths(){var s={};
   S.plans.forEach(function(x){for(var k in x.days)s[k.slice(0,7)]=1;});
   s[S.view]=1; return Object.keys(s).sort();}
@@ -819,19 +910,29 @@ function renderHours(){
   var bd=document.getElementById("bd"); bd.hidden=!S.showBd; if(!S.showBd)return;
   function row(k,v,c){return '<div class="r '+(c||"")+'"><span>'+k+'</span><span class="n">'+v+'</span></div>';}
   var h='<h4>Brutoloon</h4>';
-  h+=row("Salaris \u2014 "+hrs(r.paidH)+" uur \u00D7 "+eur(st.rate),eur(r.salaris));
-  Object.keys(r.tiers).map(Number).sort(function(a,b){return a-b;}).forEach(function(t){
-    h+=row("Toeslag "+t+"% \u2014 "+hrs(r.tiers[t])+" uur",eur(r.tiers[t]*st.rate*t/100));});
+  var rks=Object.keys(r.byRate).map(Number).sort(function(a,b){return a-b;}), multi=rks.length>1;
+  if(!rks.length) h+=row("Salaris \u2014 0 uur \u00D7 "+eur(rateOn(S.view+"-01",st)),eur(0));
+  rks.forEach(function(rt){var b=r.byRate[rt];
+    h+=row("Salaris \u2014 "+hrs(b.h)+" uur \u00D7 "+eur(rt),eur(b.h*rt));});
+  rks.forEach(function(rt){var b=r.byRate[rt];
+    Object.keys(b.tiers).map(Number).sort(function(a,c){return a-c;}).forEach(function(t){
+      h+=row("Toeslag "+t+"% \u2014 "+hrs(b.tiers[t])+" uur"+(multi?" \u00D7 "+eur(rt):""),eur(b.tiers[t]*rt*t/100));});});
   h+=row("Vakantiedagen "+st.vd+"%",eur(r.vd));
-  h+=row("Extra VD "+st.evd+"%",eur(r.evd));
+  h+=row("Extra VD "+fmtPct(r.yc.evd)+"%",eur(r.evd));
   h+=row("Vakantietoeslag "+st.vt+"%",eur(r.vt));
   h+=row("Brutoloon",eur(r.bruto),"tot");
   h+='<h4>Inhoudingen</h4>';
-  h+=row("Pensioen "+st.pens+"% over "+eur(r.pensBase),"\u2212"+eur(r.pension),"neg");
-  h+=row("Loonheffing","\u2212"+eur(r.heffing),"neg");
-  h+=row("Premie Whk "+st.whk+"%","\u2212"+eur(r.whk),"neg");
+  h+=row("Pensioen "+fmtPct(r.yc.pens)+"% over "+eur(r.pensBase),"\u2212"+eur(r.pension),"neg");
+  h+=row("Loonheffing \u2014 tabel "+r.taxYear+(r.korting?"":" \u00b7 <b>zonder heffingskorting</b>"),"\u2212"+eur(r.heffing),"neg");
+  h+=row("Premie Whk "+fmtPct(r.yc.whk)+"%","\u2212"+eur(r.whk),"neg");
   h+=row("Reiskosten \u2014 "+r.n+" \u00D7 "+eur(st.travel),"+"+eur(r.travel));
   h+=row("Uit te betalen",eur(r.net),"tot");
+  var warn=[];
+  if(multi) warn.push("Je uurloon verandert deze maand: elke dienst telt met het loon van de dag waarop hij begint.");
+  if(r.taxYear!==r.year) warn.push("Voor "+r.year+" is er nog geen belastingtabel ingebouwd; de tabel van "+r.taxYear+" wordt gebruikt.");
+  if(r.yc.unv&&r.yc.unv.length) warn.push("De percentages voor "+r.year+" zijn nog niet met een loonstrook gecontroleerd (Instellingen \u2192 Per jaar).");
+  if(!r.korting) warn.push("Loonheffingskorting staat uit voor deze maand, dus er wordt veel meer ingehouden.");
+  if(warn.length) h+='<div class="note">'+warn.join("<br>")+'</div>';
   h+='<div class="note">Dit is wat er deze maand op je rekening komt. De loonbelasting rekent elke maand alsof die zich 12\u00D7 herhaalt, dus een zware maand wordt hoog ingehouden en trekt zich recht bij je jaaraangifte.</div>';
   bd.innerHTML=h;}
 
@@ -1069,17 +1170,28 @@ function renderSum(){
   h+='<tr class="tot"><td>Totaal</td><td>'+hrs(H)+'</td><td>'+eur(G)+'</td><td>'+eur(N)+'</td></tr>';
   document.getElementById("sumTable").innerHTML=h;
   var box=document.getElementById("corrBox");
-  if(months.length<2||L<=0){box.textContent="De kolom netto is wat er per maand daadwerkelijk op je rekening komt.";return;}
-  var tt=annualHeffing(L), c=W-tt;
-  box.innerHTML="Als deze "+months.length+" maanden je hele jaar waren, zou de juiste loonheffing "+eur(tt)+
-    " zijn in plaats van de ingehouden "+eur(W)+" \u2014 ongeveer <b style=\"color:var(--grad-b)\">"+
-    eur(Math.abs(c))+"</b> "+(c>=0?"terug":"nog te betalen")+" bij je jaaraangifte. Ruwe schatting.";}
+  /* jaaraangifte: per kalenderjaar, met de tabel van dat jaar */
+  var byY={}, anyOff=false;
+  months.forEach(function(ym){var r=calcMonth(D,ym,st), y=ym.slice(0,4);
+    var b=byY[y]||(byY[y]={L:0,W:0,n:0,off:false});
+    b.L+=r.loonLH; b.W+=r.heffing; b.n++; if(!r.korting){b.off=true;anyOff=true;}});
+  var parts=[];
+  Object.keys(byY).sort().forEach(function(y){var b=byY[y];
+    if(b.n<2&&!b.off||b.L<=0)return;
+    var tt=annualHeffing(b.L,+y,true), c=b.W-tt;
+    parts.push("<b>"+y+"</b> ("+b.n+" mnd): juiste loonheffing "+eur(tt)+" i.p.v. ingehouden "+eur(b.W)+
+      " \u2014 ongeveer <b style=\"color:var(--grad-b)\">"+eur(Math.abs(c))+"</b> "+(c>=0?"terug":"nog te betalen")+".");});
+  if(!parts.length){box.textContent="De kolom netto is wat er per maand daadwerkelijk op je rekening komt.";return;}
+  box.innerHTML="Als de gekozen maanden je hele inkomen van dat jaar waren:<br>"+parts.join("<br>")+
+    "<br>Ruwe schatting per belastingjaar."+
+    (anyOff?"<br>Loonheffingskorting stond (deels) uit. Gebruik je die bij een andere werkgever, dan telt dat inkomen mee en klopt deze schatting niet.":"");}
 
-var FMAP={fRate:"rate",fTravel:"travel",fSun:"sun",fSat:"sat",fFri:"fri",fFriFrom:"friFrom",
-  fBrk1:"brk1",fBrk2:"brk2",fVd:"vd",fEvd:"evd",fVt:"vt",fPens:"pens",fFran:"fran",fWhk:"whk",fSatDef:"satDefault",fLong:"longPress",fHol:"hol"};
+var FMAP={fTravel:"travel",fSun:"sun",fSat:"sat",fFri:"fri",fFriFrom:"friFrom",
+  fBrk1:"brk1",fBrk2:"brk2",fVd:"vd",fVt:"vt",fSatDef:"satDefault",fLong:"longPress",fHol:"hol"};
 function renderSet(){
   for(var id in FMAP){var el=document.getElementById(id);
     if(el&&document.activeElement!==el) el.value=S.settings[FMAP[id]];}
+  renderHist();
   renderShare();
   document.getElementById("mVer").textContent=VERSION;
   document.getElementById("mRulesSub").textContent=
@@ -1094,6 +1206,107 @@ function renderSet(){
     if(!confirm("Alles wissen? Dit kan niet ongedaan worden gemaakt."))return;
     if(S.share&&S.share.group)shareLeave();
     localStorage.removeItem(KEY); S=fresh(); hist=[]; future=[]; render(); toast("Opnieuw begonnen");};}
+
+/* ---------- uurloon, heffingskorting en jaarwaarden ---------- */
+function fmtPct(v){return (+v).toLocaleString("nl-NL",{maximumFractionDigits:4});}
+function dlong(k){var p=k.split("-");return (+p[2])+" "+MSHORT[+p[1]-1]+" "+p[0];}
+var YLBL={evd:["Extra VD","%","0.01"],pens:["Pensioen (% van grondslag)","%","0.0001"],
+  fran:["Pensioenfranchise","\u20ac/uur","0.01"],whk:["Premie Whk","%","0.001"]};
+var setYear=null;
+function renderHist(){
+  var st=S.settings, ys=Object.keys(st.years).map(Number).sort();
+  if(setYear==null||!st.years[setYear]){var vy=+S.view.slice(0,4);
+    setYear=ys.indexOf(vy)>=0?vy:ys[ys.length-1];}
+  var nowY=new Date().getFullYear(), latest=st.rates[st.rates.length-1].rate;
+
+  /* uurloon */
+  var h='';
+  st.rates.forEach(function(r,i){
+    h+='<div class="hrow"><span class="hl">'+(i?"Vanaf "+dlong(r.from):"Vanaf het begin")+'</span>'+
+      '<span class="eu">\u20ac</span><input class="num" type="number" step="0.01" min="0" data-rate="'+i+'" value="'+r.rate.toFixed(2)+'">'+
+      (i?'<button class="hx" data-rdel="'+i+'" title="Verwijderen">\u2715</button>':'<span class="hx"></span>')+'</div>';});
+  h+='<div class="hadd"><input type="date" id="nrFrom"><span class="eu">\u20ac</span>'+
+    '<input class="num" type="number" step="0.01" min="0" id="nrRate" placeholder="'+String(latest).replace(".",",")+'">'+
+    '<button id="nrAdd">Toevoegen</button></div>'+
+    '<div class="note" style="margin-top:8px">Elke dienst telt met het uurloon van de dag waarop hij begint. '+
+    'Voeg een regel toe bij elke loonsverhoging \u2014 ook als die nog moet komen.</div>';
+  document.getElementById("rateHist").innerHTML=h;
+
+  /* heffingskorting */
+  var k='';
+  st.korting.forEach(function(r,i){
+    var pp=i?r.from.split("-"):null;
+    k+='<div class="hrow"><span class="hl">'+(i?"Vanaf "+MONTHS[+pp[1]-1]+" "+pp[0]:"Vanaf het begin")+'</span>'+
+      '<div class="mini"><button data-kon="'+i+'"'+(r.on?' class="on"':'')+'>Aan</button>'+
+      '<button data-koff="'+i+'"'+(!r.on?' class="on off"':'')+'>Uit</button></div>'+
+      (i?'<button class="hx" data-kdel="'+i+'" title="Verwijderen">\u2715</button>':'<span class="hx"></span>')+'</div>';});
+  var yrs=[]; for(var y=2023;y<=Math.max(nowY+2,2028);y++)yrs.push(y);
+  k+='<div class="hadd"><select id="nkM">'+MONTHS.map(function(m,i){return '<option value="'+pad(i+1)+'"'+
+      (i===new Date().getMonth()?" selected":"")+'>'+m+'</option>';}).join("")+'</select>'+
+    '<select id="nkY">'+yrs.map(function(y){return '<option'+(y===nowY?" selected":"")+'>'+y+'</option>';}).join("")+'</select>'+
+    '<select id="nkOn"><option value="1">Aan</option><option value="0">Uit</option></select>'+
+    '<button id="nkAdd">Toevoegen</button></div>'+
+    '<div class="note" style="margin-top:8px">Staat op je loonstrook als \u201cHeffingskorting: Ja/Nee\u201d. '+
+    'Uit betekent dat er per maand veel meer loonheffing wordt ingehouden.</div>';
+  document.getElementById("kortHist").innerHTML=k;
+
+  /* per jaar */
+  var yc=st.years[setYear], j='<div class="seg" style="margin:4px 0 6px">'+
+    ys.map(function(y){return '<button data-yy="'+y+'"'+(y===setYear?' class="on"':'')+'>'+y+
+      (st.years[y].unv.length?'<i class="udot"></i>':'')+'</button>';}).join("")+'</div>';
+  YFIELDS.forEach(function(f){var L=YLBL[f], u=yc.unv.indexOf(f)>=0;
+    j+='<div class="fld"><label>'+L[0]+(u?' <em class="unv">niet gecontroleerd</em>':'')+'</label>'+
+      '<input class="num" type="number" step="'+L[2]+'" min="0" data-yf="'+f+'" value="'+yc[f]+'"></div>';});
+  j+='<div class="note" style="margin-top:8px">Belastingtabel '+setYear+' is ingebouwd (Belastingdienst). '+
+    (setYear===ys[ys.length-1]?"Latere jaren gebruiken deze waarden en deze tabel tot er een nieuw jaar bijkomt. ":"")+
+    (yc.unv.length?'<br><b>Niet gecontroleerd</b> = overgenomen uit een ander jaar. Pas aan met een loonstrook uit '+setYear+'; de markering verdwijnt dan.':'')+
+    '</div>';
+  document.getElementById("yearBox").innerHTML=j;
+  wireHist();}
+
+function wireHist(){
+  var st=S.settings;
+  function q(sel,fn){document.querySelectorAll(sel).forEach(fn);}
+  q("[data-rate]",function(el){el.onchange=function(){
+    var i=+el.dataset.rate, v=parseFloat(el.value);
+    if(!(v>0)){toast("Vul een uurloon boven \u20ac 0 in");el.value=st.rates[i].rate;return;}
+    if(v===st.rates[i].rate)return;
+    snap(); st.rates[i].rate=Math.round(v*100)/100; render();};});
+  q("[data-rdel]",function(el){el.onclick=function(){
+    var i=+el.dataset.rdel, r=st.rates[i];
+    snap(); st.rates.splice(i,1); render();
+    toast("Uurloon vanaf "+dlong(r.from)+" verwijderd \u2014 \u21BA om terug te zetten");};});
+  var add=document.getElementById("nrAdd");
+  if(add)add.onclick=function(){
+    var f=document.getElementById("nrFrom").value, v=parseFloat(document.getElementById("nrRate").value);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){toast("Kies de datum waarop het nieuwe loon ingaat");return;}
+    if(!(v>0)){toast("Vul het nieuwe uurloon in");return;}
+    v=Math.round(v*100)/100;
+    snap();
+    var ex=st.rates.filter(function(r){return r.from===f;})[0];
+    if(ex){ex.rate=v;} else {st.rates.push({from:f,rate:v}); st.rates.sort(byFrom);}
+    render(); toast(ex?"Uurloon vanaf "+dlong(f)+" aangepast":"\u20ac "+String(v).replace(".",",")+" vanaf "+dlong(f)+" toegevoegd");};
+
+  function setK(i,on){if(st.korting[i].on===on)return; snap(); st.korting[i].on=on; render();}
+  q("[data-kon]",function(el){el.onclick=function(){setK(+el.dataset.kon,true);};});
+  q("[data-koff]",function(el){el.onclick=function(){setK(+el.dataset.koff,false);};});
+  q("[data-kdel]",function(el){el.onclick=function(){
+    snap(); st.korting.splice(+el.dataset.kdel,1); render(); toast("Verwijderd \u2014 \u21BA om terug te zetten");};});
+  var kadd=document.getElementById("nkAdd");
+  if(kadd)kadd.onclick=function(){
+    var f=document.getElementById("nkY").value+"-"+document.getElementById("nkM").value,
+        on=document.getElementById("nkOn").value==="1";
+    snap();
+    var ex=st.korting.filter(function(r){return r.from===f;})[0];
+    if(ex)ex.on=on; else {st.korting.push({from:f,on:on}); st.korting.sort(byFrom);}
+    var p=f.split("-");
+    render(); toast("Heffingskorting "+(on?"aan":"uit")+" vanaf "+MONTHS[+p[1]-1]+" "+p[0]);};
+
+  q("[data-yy]",function(el){el.onclick=function(){setYear=+el.dataset.yy; renderHist();};});
+  q("[data-yf]",function(el){el.onchange=function(){
+    var f=el.dataset.yf, yc=st.years[setYear], v=parseFloat(el.value);
+    if(isNaN(v)||v<0){toast("Vul een getal in");el.value=yc[f];return;}
+    snap(); yc[f]=v; yc.unv=yc.unv.filter(function(x){return x!==f;}); render();};});}
 
 /* ---------- plan picker ---------- */
 function planPicker(forCompare){
@@ -1234,7 +1447,7 @@ document.getElementById("fileIn").addEventListener("change",function(){
       var o=JSON.parse(fr.result);
       if(!o||!o.plans||!o.plans.length)throw 0;
       if(!confirm("Alles vervangen door dit bestand?"))return;
-      o.settings=Object.assign({},DEFAULTS,o.settings||{});
+      o.settings=normSettings(o.settings);
       o.avail=o.avail||{}; o.pref=o.pref||{}; o.rules=o.rules||[];
       o.tab="plan"; S=shareDefaults(o); hist=[]; future=[]; save(); closeSheet(); render(); toast("Ge\u00efmporteerd");
       if(S.share.group)fbStart();
@@ -1274,7 +1487,10 @@ document.getElementById("clrAll").onclick=function(){
   if(!confirm("Alle maanden in "+curPlan().name+" wissen?"))return;
   snap(); curPlan().days={}; render(); toast("Plan leeggemaakt \u2014 \u21BA om terug te halen");};
 document.getElementById("resetSet").onclick=function(){
-  snap(); S.settings=Object.assign({},DEFAULTS); render(); toast("Standaardwaarden hersteld");};
+  snap();
+  var o=S.settings;
+  S.settings=normSettings({rates:o.rates,korting:o.korting,years:o.years});
+  render(); toast("Standaardwaarden hersteld \u2014 uurloon, korting en jaarwaarden blijven staan");};
 document.getElementById("rFrom").onchange=function(e){S.rFrom=e.target.value;render();};
 document.getElementById("rTo").onchange=function(e){S.rTo=e.target.value;render();};
 document.getElementById("scrim").onclick=closeSheet;
@@ -1357,7 +1573,7 @@ function optimize(){
       if(pinned){
         var rp=calcDay(k,sh,st);
         opts.push({s:sh.start,e:sh.end,hh:Math.round(rp.paidH*2),
-          pay:rp.pay+st.travel,ok:true});
+          pay:rp.pay+st.travel,ok:true,pH:rp.paidH,sal:rp.salaris,sur:rp.sur});
       } else if(av==="open"&&o.wd[mon]){
         var cands=(dow===6?TPL_SAT:TPL_WEEK).slice();
         S.savedTimes.forEach(function(t){if(cands.indexOf(t)<0)cands.push(t);});
@@ -1365,7 +1581,7 @@ function optimize(){
           if(!o.tpl[t])return;
           var ab=t.split("-"), r=calcDay(k,{start:ab[0],end:ab[1]},st);
           var hh=Math.round(r.paidH*2);
-          opts.push({s:ab[0],e:ab[1],hh:hh,pay:r.pay+st.travel,ok:fits(hh)});});
+          opts.push({s:ab[0],e:ab[1],hh:hh,pay:r.pay+st.travel,ok:fits(hh),pH:r.paidH,sal:r.salaris,sur:r.sur});});
       }
       days.push({k:k,mon:mon,opts:opts,forced:!!pinned,
         pref:(!o.ignPref&&S.pref[k])?1:0});}});
@@ -1444,23 +1660,35 @@ function optimize(){
     var sh2=s2%SH, rb2=(s2-sh2)/SH, dw2=rb2%DW, rr=(rb2-dw2)/DW, run2=rr%RUNS, hh2=(rr-run2)/RUNS;
     if(cur[s2]>bestV[hh2]){bestV[hh2]=cur[s2];bestS[hh2]=s2;bestN[hh2]=curN[s2];}}
 
-  function netAt(hh){
-    if(bestS[hh]<0)return null;
-    var paidH=hh/2, n=bestN[hh];
-    var sur=bestV[hh]-n*st.travel-paidH*st.rate;
-    if(sur<0)sur=0;
-    return slip(paidH,sur,n,st);}
-
-  function rebuild(hh){
+  /* walk back through the table: list of [day index, option index] */
+  function choices(hh){
     var s=bestS[hh]; if(s<0)return null;
-    var out={};
+    var out=[];
     for(var d2=days.length-1;d2>=0;d2--){
       var c=(s<choA[d2].length)?choA[d2][s]:-1;
-      if(c>=0){var op=days[d2].opts[c]; out[days[d2].k]={start:op.s,end:op.e};}
+      if(c>=0)out.push([d2,c]);
       s=(s<prevA[d2].length)?prevA[d2][s]:-1;
       if(s<0)break;
       if(colA[d2]){ s=(s<colA[d2].length)?colA[d2][s]:-1; if(s<0)break; }}
     return out;}
+  function rebuild(hh){
+    var ch=choices(hh); if(!ch)return null;
+    var out={};
+    ch.forEach(function(x){var op=days[x[0]].opts[x[1]]; out[days[x[0]].k]={start:op.s,end:op.e};});
+    return out;}
+  /* exact totals of that schedule: every month on its own slip, with its own rate, year and korting */
+  var memo={};
+  function netAt(hh){
+    if(memo[hh]!==undefined)return memo[hh];
+    var ch=choices(hh); if(!ch)return (memo[hh]=null);
+    var per={};
+    ch.forEach(function(x){var op=days[x[0]].opts[x[1]], ym=days[x[0]].k.slice(0,7);
+      var a=per[ym]||(per[ym]={paidH:0,salaris:0,sur:0,n:0});
+      a.paidH+=op.pH; a.salaris+=op.sal; a.sur+=op.sur; a.n++;});
+    var o={paidH:0,n:0,bruto:0,net:0};
+    months.forEach(function(ym){var a=per[ym]||{paidH:0,salaris:0,sur:0,n:0}, r=slip(a,ym,st);
+      o.paidH+=r.paidH; o.n+=r.n; o.bruto+=r.bruto; o.net+=r.net;});
+    return (memo[hh]=o);}
 
   return {months:months,HH:HH,bestV:bestV,bestS:bestS,bestN:bestN,
     netAt:netAt,rebuild:rebuild,ndays:days.filter(function(d){return d.opts.length;}).length};}
@@ -1477,7 +1705,9 @@ function optSolve(R){
   var hhT=o.useH?Math.min(R.HH,Math.round(o.hTarget*2)):R.HH;
   /* best within the hours budget */
   var bh=-1,bv=-1e18;
-  for(var h=0;h<=hhT;h++) if(R.bestS[h]>=0&&R.bestV[h]>bv){bv=R.bestV[h];bh=h;}
+  for(var h=0;h<=hhT;h++){ if(R.bestS[h]<0)continue;
+    var e=R.netAt(h), ev=o.mNet?e.net:e.bruto;
+    if(ev>bv+0.005){bv=ev;bh=h;}}
   var hSol=bh>=0?{hh:bh,slip:R.netAt(bh)}:null;
   /* cheapest hours reaching the money target */
   var mSol=null;
